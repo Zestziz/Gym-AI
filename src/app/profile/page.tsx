@@ -146,6 +146,11 @@ const ProfilePage = () => {
                                       <div className="px-2 py-1 rounded bg-secondary/20 text-secondary text-xs font-mono">
                                         {routine.reps} REPS
                                       </div>
+                                      {routine.duration && (
+                                        <div className="px-2 py-1 rounded bg-card border border-border text-xs font-mono">
+                                          {routine.duration}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
                                   {routine.description && (

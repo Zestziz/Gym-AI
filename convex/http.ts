@@ -100,6 +100,8 @@ function validateWorkoutPlan(plan: any) {
         name: routine.name,
         sets: typeof routine.sets === "number" ? routine.sets : parseInt(routine.sets) || 1,
         reps: typeof routine.reps === "number" ? routine.reps : parseInt(routine.reps) || 10,
+        ...(typeof routine.duration === "string" ? { duration: routine.duration } : {}),
+        ...(typeof routine.description === "string" ? { description: routine.description } : {}),
       })),
     })),
   };
@@ -135,6 +137,8 @@ http.route({
         workout_days,
         fitness_goal,
         fitness_level,
+        equipment_access,
+        session_duration,
         dietary_restrictions,
       } = payload;
 
@@ -157,11 +161,16 @@ http.route({
       Available days for workout: ${workout_days}
       Fitness goal: ${fitness_goal}
       Fitness level: ${fitness_level}
+      Available equipment: ${equipment_access || "Bodyweight only"}
+      Time available per session: ${session_duration || "45 minutes"}
       
       As a professional coach:
       - Consider muscle group splits to avoid overtraining the same muscles on consecutive days
       - Design exercises that match the fitness level and account for any injuries
       - Structure the workouts to specifically target the user's fitness goal
+      - Use only the equipment the user says they have; if they have no equipment, choose bodyweight exercises
+      - Keep each day's full workout within the user's available session time, including reasonable rest periods
+      - Include a realistic time estimate and a short coaching cue for each exercise
       
       CRITICAL SCHEMA INSTRUCTIONS:
       - Your output MUST contain ONLY the fields specified below, NO ADDITIONAL FIELDS
@@ -170,6 +179,7 @@ http.route({
       - Do NOT use text like "reps": "As many as possible" or "reps": "To failure"
       - Instead use specific numbers like "reps": 12 or "reps": 15
       - For cardio, use "sets": 1, "reps": 1 or another appropriate number
+      - "duration" and "description" MUST be strings
       - NEVER include strings for numerical fields
       - NEVER add extra fields not shown in the example below
       
@@ -183,7 +193,9 @@ http.route({
               {
                 "name": "Exercise Name",
                 "sets": 3,
-                "reps": 10
+                "reps": 10,
+                "duration": "8 min",
+                "description": "Use the available equipment and keep each rep controlled."
               }
             ]
           }
