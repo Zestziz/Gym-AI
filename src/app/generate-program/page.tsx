@@ -1,74 +1,33 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { vapi } from "@/lib/vapi";
 import { useUser } from "@clerk/nextjs";
+import { ArrowLeft, ArrowUpRight, Check, CircleStop, Dumbbell, Mic, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { vapi } from "@/lib/vapi";
+
+type TranscriptMessage = {
+  content: string;
+  role: string;
+};
 
 const GenerateProgramPage = () => {
   const [callActive, setCallActive] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [callEnded, setCallEnded] = useState(false);
-
   const { user } = useUser();
   const router = useRouter();
-
   const messageContainerRef = useRef<HTMLDivElement>(null);
 
-  // SOLUTION to get rid of "Meeting has ended" error
-  useEffect(() => {
-    const originalError = console.error;
-    // override console.error to ignore "Meeting has ended" errors
-    console.error = function (msg, ...args) {
-      if (
-        msg &&
-        (msg.includes("Meeting has ended") ||
-          (args[0] && args[0].toString().includes("Meeting has ended")))
-      ) {
-        console.log("Ignoring known error: Meeting has ended");
-        return; // don't pass to original handler
-      }
-
-      // pass all other errors to the original handler
-      return originalError.call(console, msg, ...args);
-    };
-
-    // restore original handler on unmount
-    return () => {
-      console.error = originalError;
-    };
-  }, []);
-
-  // auto-scroll messages
-  useEffect(() => {
-    if (messageContainerRef.current) {
-      messageContainerRef.current.scrollTop = messageContainerRef.current.scrollHeight;
-    }
-  }, [messages]);
-
-  // navigate user to profile page after the call ends
-  useEffect(() => {
-    if (callEnded) {
-      const redirectTimer = setTimeout(() => {
-        router.push("/profile");
-      }, 1500);
-
-      return () => clearTimeout(redirectTimer);
-    }
-  }, [callEnded, router]);
-
-  // setup event listeners for vapi
   useEffect(() => {
     const handleCallStart = () => {
-      console.log("Call started");
       setConnecting(false);
       setCallActive(true);
       setCallEnded(false);
-
       vapi.send({
         type: "add-message",
         message: {
@@ -80,33 +39,29 @@ const GenerateProgramPage = () => {
     };
 
     const handleCallEnd = () => {
-      console.log("Call ended");
       setCallActive(false);
       setConnecting(false);
       setIsSpeaking(false);
       setCallEnded(true);
     };
 
-    const handleSpeechStart = () => {
-      console.log("AI started Speaking");
-      setIsSpeaking(true);
-    };
-
-    const handleSpeechEnd = () => {
-      console.log("AI stopped Speaking");
-      setIsSpeaking(false);
-    };
     const handleMessage = (message: any) => {
       if (message.type === "transcript" && message.transcriptType === "final") {
-        const newMessage = { content: message.transcript, role: message.role };
-        setMessages((prev) => [...prev, newMessage]);
+        setMessages((previous) => [
+          ...previous,
+          { content: message.transcript, role: message.role },
+        ]);
       }
     };
 
+    const handleSpeechStart = () => setIsSpeaking(true);
+    const handleSpeechEnd = () => setIsSpeaking(false);
+
     const handleError = (error: any) => {
-      console.log("Vapi Error", error);
+      console.error("Gymtrainer voice session error", error);
       setConnecting(false);
       setCallActive(false);
+      setIsSpeaking(false);
     };
 
     vapi
@@ -117,7 +72,6 @@ const GenerateProgramPage = () => {
       .on("message", handleMessage)
       .on("error", handleError);
 
-    // cleanup event listeners on unmount
     return () => {
       vapi
         .off("call-start", handleCallStart)
@@ -129,207 +83,226 @@ const GenerateProgramPage = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (messageContainerRef.current) {
+      messageContainerRef.current.scrollTop = messageContainerRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    if (!callEnded) return;
+    const redirectTimer = setTimeout(() => router.push("/profile"), 1500);
+    return () => clearTimeout(redirectTimer);
+  }, [callEnded, router]);
+
   const toggleCall = async () => {
-    if (callActive) vapi.stop();
-    else {
-      try {
-        setConnecting(true);
-        setMessages([]);
-        setCallEnded(false);
+    if (callActive) {
+      vapi.stop();
+      return;
+    }
 
-        const fullName = user?.firstName
-          ? `${user.firstName} ${user.lastName || ""}`.trim()
-          : "There";
+    try {
+      setConnecting(true);
+      setMessages([]);
+      setCallEnded(false);
+      const fullName = user?.firstName
+        ? `${user.firstName} ${user.lastName || ""}`.trim()
+        : "There";
 
-        await vapi.start(process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID!, {
-          firstMessage:
-            "Hey! I’m your AI gym coach. What fitness goal are you working toward right now?",
-          variableValues: {
-            full_name: fullName,
-            user_id: user?.id,
-          },
-        });
-      } catch (error) {
-        console.log("Failed to start call", error);
-        setConnecting(false);
-      }
+      await vapi.start(process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID!, {
+        firstMessage: "Hey! I’m your AI gym coach. What fitness goal are you working toward right now?",
+        variableValues: {
+          full_name: fullName,
+          user_id: user?.id,
+        },
+      });
+    } catch (error) {
+      console.error("Could not start the Gymtrainer voice session", error);
+      setConnecting(false);
     }
   };
 
+  const statusLabel = isSpeaking
+    ? "Coach is speaking"
+    : callActive
+      ? "Listening to you"
+      : connecting
+        ? "Connecting"
+        : callEnded
+          ? "Plan complete"
+          : "Ready when you are";
+
   return (
-    <div className="flex flex-col min-h-screen text-foreground overflow-hidden  pb-6 pt-24">
-      <div className="container mx-auto px-4 h-full max-w-5xl">
-        {/* Title */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold font-mono">
-            <span>Generate Your </span>
-            <span className="text-primary uppercase">Fitness Program</span>
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Have a voice conversation with our AI assistant to create your personalized plan
-          </p>
-        </div>
+    <section className="mx-auto max-w-6xl px-5 pb-20 pt-10 sm:px-8 md:pt-14">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> Back home
+      </Link>
 
-        {/* VIDEO CALL AREA */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          {/* AI ASSISTANT CARD */}
-          <Card className="bg-card/90 backdrop-blur-sm border border-border overflow-hidden relative">
-            <div className="aspect-video flex flex-col items-center justify-center p-6 relative">
-              {/* AI VOICE ANIMATION */}
-              <div
-                className={`absolute inset-0 ${
-                  isSpeaking ? "opacity-30" : "opacity-0"
-                } transition-opacity duration-300`}
-              >
-                {/* Voice wave animation when speaking */}
-                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 flex justify-center items-center h-20">
-                  {[...Array(5)].map((_, i) => (
-                    <div
-                      key={i}
-                      className={`mx-1 h-16 w-1 bg-primary rounded-full ${
-                        isSpeaking ? "animate-sound-wave" : ""
-                      }`}
-                      style={{
-                        animationDelay: `${i * 0.1}s`,
-                        height: isSpeaking ? `${Math.random() * 50 + 20}%` : "5%",
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
+      <div className="mt-8 max-w-2xl">
+        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-secondary">
+          Your plan starts with a conversation
+        </p>
+        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.06em] sm:text-5xl">
+          Let&apos;s make a plan that fits.
+        </h1>
+        <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+          Tell your coach what you&apos;re working toward, where you train, and how much time you have.
+          We&apos;ll shape a routine around that.
+        </p>
+      </div>
 
-              {/* AI IMAGE */}
-              <div className="relative size-32 mb-4">
-                <div
-                  className={`absolute inset-0 bg-primary opacity-10 rounded-full blur-lg ${
-                    isSpeaking ? "animate-pulse" : ""
-                  }`}
-                />
-
-                <div className="relative w-full h-full rounded-full bg-card flex items-center justify-center border border-border overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-b from-primary/10 to-secondary/10"></div>
-                  <img
-                    src="/ai-avatar.png"
-                    alt="AI Assistant"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-
-              <h2 className="text-xl font-bold text-foreground">CodeFlex AI</h2>
-              <p className="text-sm text-muted-foreground mt-1">Fitness & Diet Coach</p>
-
-              {/* SPEAKING INDICATOR */}
-
-              <div
-                className={`mt-4 flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border ${
-                  isSpeaking ? "border-primary" : ""
+      <div className="mt-10 grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
+        <article className="flex min-h-[19rem] flex-col justify-between rounded-[1.75rem] bg-foreground p-6 text-background sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <span className="grid size-14 place-items-center rounded-2xl bg-primary text-foreground">
+              <Dumbbell className="size-6" strokeWidth={2.2} />
+            </span>
+            <div
+              className={`inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-xs font-medium text-white/75 ${
+                callActive ? "bg-white/10" : "bg-transparent"
+              }`}
+            >
+              <span
+                className={`size-2 rounded-full ${
+                  isSpeaking ? "bg-primary" : callActive ? "animate-pulse bg-primary" : "bg-white/40"
                 }`}
-              >
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    isSpeaking ? "bg-primary animate-pulse" : "bg-muted"
-                  }`}
-                />
-
-                <span className="text-xs text-muted-foreground">
-                  {isSpeaking
-                    ? "Speaking..."
-                    : callActive
-                      ? "Listening..."
-                      : callEnded
-                        ? "Redirecting to profile..."
-                        : "Waiting..."}
-                </span>
-              </div>
-            </div>
-          </Card>
-
-          {/* USER CARD */}
-          <Card className={`bg-card/90 backdrop-blur-sm border overflow-hidden relative`}>
-            <div className="aspect-video flex flex-col items-center justify-center p-6 relative">
-              {/* User Image */}
-              <div className="relative size-32 mb-4">
-                <img
-                  src={user?.imageUrl}
-                  alt="User"
-                  // ADD THIS "size-full" class to make it rounded on all images
-                  className="size-full object-cover rounded-full"
-                />
-              </div>
-
-              <h2 className="text-xl font-bold text-foreground">You</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                {user ? (user.firstName + " " + (user.lastName || "")).trim() : "Guest"}
-              </p>
-
-              {/* User Ready Text */}
-              <div className={`mt-4 flex items-center gap-2 px-3 py-1 rounded-full bg-card border`}>
-                <div className={`w-2 h-2 rounded-full bg-muted`} />
-                <span className="text-xs text-muted-foreground">Ready</span>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* MESSAGE COINTER  */}
-        {messages.length > 0 && (
-          <div
-            ref={messageContainerRef}
-            className="w-full bg-card/90 backdrop-blur-sm border border-border rounded-xl p-4 mb-8 h-64 overflow-y-auto transition-all duration-300 scroll-smooth"
-          >
-            <div className="space-y-3">
-              {messages.map((msg, index) => (
-                <div key={index} className="message-item animate-fadeIn">
-                  <div className="font-semibold text-xs text-muted-foreground mb-1">
-                    {msg.role === "assistant" ? "CodeFlex AI" : "You"}:
-                  </div>
-                  <p className="text-foreground">{msg.content}</p>
-                </div>
-              ))}
-
-              {callEnded && (
-                <div className="message-item animate-fadeIn">
-                  <div className="font-semibold text-xs text-primary mb-1">System:</div>
-                  <p className="text-foreground">
-                    Your fitness program has been created! Redirecting to your profile...
-                  </p>
-                </div>
-              )}
+              />
+              {statusLabel}
             </div>
           </div>
-        )}
 
-        {/* CALL CONTROLS */}
-        <div className="w-full flex justify-center gap-4">
+          <div className="mt-12">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/55">
+              Your training coach
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-[-0.05em]">Gymtrainer.ai</h2>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-white/65">
+              One question at a time. No perfect answers needed—just tell us what your week looks like.
+            </p>
+          </div>
+        </article>
+
+        <article className="flex min-h-[19rem] flex-col rounded-[1.75rem] border border-border bg-card p-6 sm:p-8">
+          <div className="flex items-center gap-3">
+            {user?.imageUrl ? (
+              <img
+                src={user.imageUrl}
+                alt={user.fullName || "Your profile"}
+                className="size-11 rounded-full object-cover"
+              />
+            ) : (
+              <span className="grid size-11 place-items-center rounded-full bg-muted">
+                <UserRound className="size-5 text-muted-foreground" />
+              </span>
+            )}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Training with
+              </p>
+              <p className="mt-1 font-semibold">{user?.firstName || "You"}</p>
+            </div>
+          </div>
+
+          <div className="mt-8 border-t border-border pt-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              We&apos;ll talk about
+            </p>
+            <ul className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              {["Your goal", "Gym or home setup", "Days and time", "Injuries or limits"].map((topic) => (
+                <li key={topic} className="flex items-center gap-2.5">
+                  <span className="grid size-5 place-items-center rounded-full bg-primary">
+                    <Check className="size-3" strokeWidth={2.5} />
+                  </span>
+                  {topic}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </article>
+      </div>
+
+      <div className="mt-4 rounded-[1.75rem] border border-border bg-card p-5 sm:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <Mic className="size-4 text-secondary" />
+              <h2 className="font-semibold">Your conversation</h2>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {messages.length > 0
+                ? "Your answers appear here as you talk."
+                : "Start the conversation whenever you're ready."}
+            </p>
+          </div>
           <Button
-            className={`w-40 text-xl rounded-3xl ${
-              callActive
-                ? "bg-destructive hover:bg-destructive/90"
-                : callEnded
-                  ? "bg-green-600 hover:bg-green-700"
-                  : "bg-primary hover:bg-primary/90"
-            } text-white relative`}
             onClick={toggleCall}
             disabled={connecting || callEnded}
+            size="lg"
+            className={`h-12 w-full rounded-full px-6 text-sm font-semibold sm:w-auto ${
+              callActive ? "bg-destructive text-white hover:bg-destructive/90" : ""
+            }`}
           >
-            {connecting && (
-              <span className="absolute inset-0 rounded-full animate-ping bg-primary/50 opacity-75"></span>
+            {callActive ? (
+              <>
+                <CircleStop className="mr-2 size-4" /> End conversation
+              </>
+            ) : callEnded ? (
+              <>Plan ready <ArrowUpRight className="ml-2 size-4" /></>
+            ) : connecting ? (
+              "Connecting…"
+            ) : (
+              <>
+                <Mic className="mr-2 size-4" /> Start talking
+              </>
             )}
-
-            <span>
-              {callActive
-                ? "End Call"
-                : connecting
-                  ? "Connecting..."
-                  : callEnded
-                    ? "View Profile"
-                    : "Start Call"}
-            </span>
           </Button>
         </div>
+
+        <div
+          ref={messageContainerRef}
+          className="mt-5 max-h-72 min-h-24 overflow-y-auto rounded-2xl bg-background p-4 sm:p-5"
+        >
+          {messages.length === 0 ? (
+            <p className="text-sm leading-6 text-muted-foreground">
+              Your coach will begin with: <span className="font-medium text-foreground">“What fitness goal are you working toward right now?”</span>
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {messages.map((message, index) => (
+                <div key={`${message.role}-${index}`} className="flex gap-3">
+                  <span
+                    className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full ${
+                      message.role === "assistant" ? "bg-primary" : "bg-muted"
+                    }`}
+                  >
+                    {message.role === "assistant" ? (
+                      <Dumbbell className="size-3.5" />
+                    ) : (
+                      <UserRound className="size-3.5" />
+                    )}
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      {message.role === "assistant" ? "Gymtrainer.ai" : "You"}
+                    </p>
+                    <p className="mt-1 text-sm leading-6">{message.content}</p>
+                  </div>
+                </div>
+              ))}
+              {callEnded && (
+                <p className="border-t border-border pt-4 text-sm font-medium text-emerald-800">
+                  Your plan is ready. Opening your profile…
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
+
 export default GenerateProgramPage;
