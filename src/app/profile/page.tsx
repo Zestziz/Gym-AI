@@ -6,10 +6,8 @@ import { api } from "../../../convex/_generated/api";
 import { useState } from "react";
 import ProfileHeader from "@/components/ProfileHeader";
 import NoFitnessPlan from "@/components/NoFitnessPlan";
-import CornerElements from "@/components/CornerElements";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AppleIcon, CalendarIcon, DumbbellIcon } from "lucide-react";
+import { Apple, Clock3, Dumbbell } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -20,203 +18,185 @@ import {
 const ProfilePage = () => {
   const { user } = useUser();
   const userId = user?.id as string;
-
   const allPlans = useQuery(api.plans.getUserPlans, { userId });
-  const [selectedPlanId, setSelectedPlanId] = useState<null | string>(null);
-
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const activePlan = allPlans?.find((plan) => plan.isActive);
-
-  const currentPlan = selectedPlanId
-    ? allPlans?.find((plan) => plan._id === selectedPlanId)
-    : activePlan;
+  const currentPlan =
+    (selectedPlanId ? allPlans?.find((plan) => plan._id === selectedPlanId) : undefined) ??
+    activePlan ??
+    allPlans?.[0];
 
   return (
-    <section className="relative z-10 pt-12 pb-32 flex-grow container mx-auto px-4">
+    <section className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8 md:pt-12">
       <ProfileHeader user={user} />
 
-      {allPlans && allPlans?.length > 0 ? (
-        <div className="space-y-8">
-          {/* PLAN SELECTOR */}
-          <div className="relative backdrop-blur-sm border border-border p-6">
-            <CornerElements />
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold tracking-tight">
-                <span className="text-primary">Your</span>{" "}
-                <span className="text-foreground">Fitness Plans</span>
-              </h2>
-              <div className="font-mono text-xs text-muted-foreground">
-                TOTAL: {allPlans.length}
+      {allPlans === undefined ? (
+        <div className="rounded-[1.75rem] border border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
+          Loading your plans…
+        </div>
+      ) : allPlans.length === 0 ? (
+        <NoFitnessPlan />
+      ) : (
+        <div className="space-y-5">
+          <div className="rounded-[1.75rem] border border-border bg-card p-5 sm:p-7">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-secondary">
+                  Your library
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.05em]">Saved plans</h2>
               </div>
+              <p className="text-sm text-muted-foreground">
+                {allPlans.length} {allPlans.length === 1 ? "plan" : "plans"}
+              </p>
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              {allPlans.map((plan) => (
-                <Button
-                  key={plan._id}
-                  onClick={() => setSelectedPlanId(plan._id)}
-                  className={`text-foreground border hover:text-white ${
-                    selectedPlanId === plan._id
-                      ? "bg-primary/20 text-primary border-primary"
-                      : "bg-transparent border-border hover:border-primary/50"
-                  }`}
-                >
-                  {plan.name}
-                  {plan.isActive && (
-                    <span className="ml-2 bg-green-500/20 text-green-500 text-xs px-2 py-0.5 rounded">
-                      ACTIVE
-                    </span>
-                  )}
-                </Button>
-              ))}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {allPlans.map((plan) => {
+                const selected = currentPlan?._id === plan._id;
+                return (
+                  <button
+                    key={plan._id}
+                    onClick={() => setSelectedPlanId(plan._id)}
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${
+                      selected
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {plan.name}
+                    {plan.isActive && (
+                      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground">
+                        Current
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* PLAN DETAILS */}
-
           {currentPlan && (
-            <div className="relative backdrop-blur-sm border border-border rounded-lg p-6">
-              <CornerElements />
-
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-2 h-2 rounded-full bg-primary animate-pulse"></div>
-                <h3 className="text-lg font-bold">
-                  PLAN: <span className="text-primary">{currentPlan.name}</span>
-                </h3>
+            <div className="rounded-[1.75rem] border border-border bg-card p-5 sm:p-7">
+              <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-secondary">
+                    Your current focus
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold tracking-[-0.05em]">{currentPlan.name}</h2>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {currentPlan.workoutPlan.schedule.map((day) => (
+                    <span
+                      key={day}
+                      className="rounded-full bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                      {day}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <Tabs defaultValue="workout" className="w-full">
-                <TabsList className="mb-6 w-full grid grid-cols-2 bg-cyber-terminal-bg border">
+              <Tabs defaultValue="workout" className="mt-5">
+                <TabsList className="grid h-auto w-full max-w-sm grid-cols-2 rounded-full bg-background p-1">
                   <TabsTrigger
                     value="workout"
-                    className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+                    className="rounded-full py-2.5 data-[state=active]:bg-foreground data-[state=active]:text-background"
                   >
-                    <DumbbellIcon className="mr-2 size-4" />
-                    Workout Plan
+                    <Dumbbell className="mr-2 size-4" /> Workout
                   </TabsTrigger>
-
                   <TabsTrigger
                     value="diet"
-                    className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+                    className="rounded-full py-2.5 data-[state=active]:bg-foreground data-[state=active]:text-background"
                   >
-                    <AppleIcon className="mr-2 h-4 w-4" />
-                    Diet Plan
+                    <Apple className="mr-2 size-4" /> Food plan
                   </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="workout">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2 mb-4">
-                      <CalendarIcon className="h-4 w-4 text-primary" />
-                      <span className="font-mono text-sm text-muted-foreground">
-                        SCHEDULE: {currentPlan.workoutPlan.schedule.join(", ")}
-                      </span>
-                    </div>
-
-                    <Accordion type="multiple" className="space-y-4">
-                      {currentPlan.workoutPlan.exercises.map((exerciseDay, index) => (
-                        <AccordionItem
-                          key={index}
-                          value={exerciseDay.day}
-                          className="border rounded-lg overflow-hidden"
-                        >
-                          <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-primary/10 font-mono">
-                            <div className="flex justify-between w-full items-center">
-                              <span className="text-primary">{exerciseDay.day}</span>
-                              <div className="text-xs text-muted-foreground">
-                                {exerciseDay.routines.length} EXERCISES
-                              </div>
-                            </div>
-                          </AccordionTrigger>
-
-                          <AccordionContent className="pb-4 px-4">
-                            <div className="space-y-3 mt-2">
-                              {exerciseDay.routines.map((routine, routineIndex) => (
-                                <div
-                                  key={routineIndex}
-                                  className="border border-border rounded p-3 bg-background/50"
-                                >
-                                  <div className="flex justify-between items-start mb-2">
-                                    <h4 className="font-semibold text-foreground">
-                                      {routine.name}
-                                    </h4>
-                                    <div className="flex items-center gap-2">
-                                      <div className="px-2 py-1 rounded bg-primary/20 text-primary text-xs font-mono">
-                                        {routine.sets} SETS
-                                      </div>
-                                      <div className="px-2 py-1 rounded bg-secondary/20 text-secondary text-xs font-mono">
-                                        {routine.reps} REPS
-                                      </div>
-                                      {routine.duration && (
-                                        <div className="px-2 py-1 rounded bg-card border border-border text-xs font-mono">
-                                          {routine.duration}
-                                        </div>
-                                      )}
-                                    </div>
+                <TabsContent value="workout" className="mt-5">
+                  <Accordion type="multiple" className="space-y-3">
+                    {currentPlan.workoutPlan.exercises.map((exerciseDay) => (
+                      <AccordionItem
+                        key={exerciseDay.day}
+                        value={exerciseDay.day}
+                        className="overflow-hidden rounded-2xl border border-border px-4"
+                      >
+                        <AccordionTrigger className="py-4 text-left hover:no-underline">
+                          <span className="flex flex-1 items-center justify-between gap-3 pr-2">
+                            <span className="font-semibold">{exerciseDay.day}</span>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {exerciseDay.routines.length} exercises
+                            </span>
+                          </span>
+                        </AccordionTrigger>
+                        <AccordionContent className="pb-4">
+                          <div className="space-y-2">
+                            {exerciseDay.routines.map((routine, index) => (
+                              <div
+                                key={`${routine.name}-${index}`}
+                                className="rounded-xl bg-background p-4"
+                              >
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                  <h3 className="font-semibold">{routine.name}</h3>
+                                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                                    <span className="rounded-full bg-card px-3 py-1.5">
+                                      {routine.sets} sets
+                                    </span>
+                                    <span className="rounded-full bg-card px-3 py-1.5">
+                                      {routine.reps} reps
+                                    </span>
+                                    {routine.duration && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1.5">
+                                        <Clock3 className="size-3.5" /> {routine.duration}
+                                      </span>
+                                    )}
                                   </div>
-                                  {routine.description && (
-                                    <p className="text-sm text-muted-foreground mt-1">
-                                      {routine.description}
-                                    </p>
-                                  )}
                                 </div>
-                              ))}
-                            </div>
-                          </AccordionContent>
-                        </AccordionItem>
-                      ))}
-                    </Accordion>
-                  </div>
+                                {routine.description && (
+                                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                                    {routine.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
                 </TabsContent>
 
-                <TabsContent value="diet">
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center mb-4">
-                      <span className="font-mono text-sm text-muted-foreground">
-                        DAILY CALORIE TARGET
-                      </span>
-                      <div className="font-mono text-xl text-primary">
-                        {currentPlan.dietPlan.dailyCalories} KCAL
-                      </div>
-                    </div>
-
-                    <div className="h-px w-full bg-border my-4"></div>
-
-                    <div className="space-y-4">
-                      {currentPlan.dietPlan.meals.map((meal, index) => (
-                        <div
-                          key={index}
-                          className="border border-border rounded-lg overflow-hidden p-4"
-                        >
-                          <div className="flex items-center gap-2 mb-3">
-                            <div className="w-2 h-2 rounded-full bg-primary"></div>
-                            <h4 className="font-mono text-primary">{meal.name}</h4>
-                          </div>
-                          <ul className="space-y-2">
-                            {meal.foods.map((food, foodIndex) => (
-                              <li
-                                key={foodIndex}
-                                className="flex items-center gap-2 text-sm text-muted-foreground"
-                              >
-                                <span className="text-xs text-primary font-mono">
-                                  {String(foodIndex + 1).padStart(2, "0")}
-                                </span>
-                                {food}
-                              </li>
-                            ))}
-                          </ul>
+                <TabsContent value="diet" className="mt-5">
+                  <div className="mb-4 flex items-center justify-between rounded-2xl bg-foreground px-5 py-4 text-background">
+                    <span className="text-sm text-background/70">Daily calorie target</span>
+                    <span className="text-lg font-semibold">{currentPlan.dietPlan.dailyCalories} kcal</span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {currentPlan.dietPlan.meals.map((meal) => (
+                      <article key={meal.name} className="rounded-2xl border border-border p-5">
+                        <div className="flex items-center gap-2">
+                          <span className="grid size-8 place-items-center rounded-lg bg-primary">
+                            <Apple className="size-4" />
+                          </span>
+                          <h3 className="font-semibold">{meal.name}</h3>
                         </div>
-                      ))}
-                    </div>
+                        <ul className="mt-4 space-y-2">
+                          {meal.foods.map((food, index) => (
+                            <li key={`${meal.name}-${index}`} className="text-sm text-muted-foreground">
+                              {food}
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    ))}
                   </div>
                 </TabsContent>
               </Tabs>
             </div>
           )}
         </div>
-      ) : (
-        <NoFitnessPlan />
       )}
     </section>
   );
 };
+
 export default ProfilePage;

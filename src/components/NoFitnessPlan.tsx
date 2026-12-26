@@ -1,33 +1,28 @@
+import { ArrowUpRight, Dumbbell } from "lucide-react";
 import Link from "next/link";
-import CornerElements from "./CornerElements";
 import { Button } from "./ui/button";
-import { ArrowRightIcon } from "lucide-react";
 
 const NoFitnessPlan = () => {
   return (
-    <div className="relative backdrop-blur-sm border border-border rounded-lg p-10 text-center">
-      <CornerElements />
-
-      <h2 className="text-2xl font-bold mb-4 font-mono">
-        <span className="text-primary">No</span> fitness plans yet
-      </h2>
-      <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-        Start by creating a personalized fitness and diet plan tailored to your specific goals and
-        needs
+    <div className="rounded-[1.75rem] border border-border bg-card px-6 py-14 text-center sm:px-10 sm:py-20">
+      <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary">
+        <Dumbbell className="size-6" />
+      </span>
+      <p className="mt-6 text-xs font-semibold uppercase tracking-[0.15em] text-secondary">
+        Start with one conversation
       </p>
-      <Button
-        size="lg"
-        asChild
-        className="relative overflow-hidden bg-primary text-primary-foreground px-8 py-6 text-lg font-medium"
-      >
+      <h2 className="mt-2 text-3xl font-semibold tracking-[-0.05em]">Your first plan starts here.</h2>
+      <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+        Share what you want to work toward and what your week looks like. We&apos;ll help you map out a
+        routine that fits.
+      </p>
+      <Button asChild size="lg" className="mt-7 h-12 rounded-full px-6">
         <Link href="/generate-program">
-          <span className="relative flex items-center">
-            Create Your First Plan
-            <ArrowRightIcon className="ml-2 h-5 w-5" />
-          </span>
+          Build my first plan <ArrowUpRight className="ml-2 size-4" />
         </Link>
       </Button>
     </div>
   );
 };
+
 export default NoFitnessPlan;
