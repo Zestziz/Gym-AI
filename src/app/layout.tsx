@@ -17,8 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CodeFlex AI - Get Jacked",
-  description: "A modern fitness AI platform to get jacked for free.",
+  title: "Gymtrainer.ai — A fitness plan that fits your life",
+  description:
+    "Get a practical workout and nutrition plan built around your goals, equipment and schedule.",
 };
 
 export default function RootLayout({
@@ -29,16 +30,9 @@ export default function RootLayout({
   return (
     <ConvexClerkProvider>
       <html lang="en">
-        <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen`}>
           <Navbar />
-
-          {/* GRID BACKGROUND */}
-          <div className="fixed inset-0 -z-1">
-            <div className="absolute inset-0 bg-gradient-to-b from-background via-background to-background"></div>
-            <div className="absolute inset-0 bg-[linear-gradient(var(--cyber-grid-color)_1px,transparent_1px),linear-gradient(90deg,var(--cyber-grid-color)_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-          </div>
-
-          <main className="pt-24 flex-grow">{children}</main>
+          <main className="min-h-[calc(100vh-12rem)]">{children}</main>
           <Footer />
         </body>
       </html>
