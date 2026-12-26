@@ -1,10 +1,11 @@
 import { SignUp } from "@clerk/nextjs";
+import AuthPageShell from "@/components/AuthPageShell";
 
 const SignUpPage = () => {
   return (
-    <main className="flex h-screen w-full items-center justify-center">
+    <AuthPageShell mode="sign-up">
       <SignUp />
-    </main>
+    </AuthPageShell>
   );
 };
 export default SignUpPage;
