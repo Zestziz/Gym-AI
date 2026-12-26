@@ -5,7 +5,7 @@ import { useUser } from "@clerk/nextjs";
 import { ArrowLeft, ArrowUpRight, Check, CircleStop, Dumbbell, Mic, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { vapi } from "@/lib/vapi";
 
 type TranscriptMessage = {
@@ -19,9 +19,38 @@ const GenerateProgramPage = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [callEnded, setCallEnded] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const { user } = useUser();
   const router = useRouter();
   const messageContainerRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<TranscriptMessage[]>([]);
+
+  const savePlan = useCallback(async (transcriptMessages: TranscriptMessage[]) => {
+    const transcript = transcriptMessages
+      .map(({ role, content }) => `${role === "assistant" ? "Coach" : "User"}: ${content}`)
+      .join("\n");
+    if (!transcript.trim()) return;
+
+    setSavingPlan(true);
+    setSaveError(null);
+    try {
+      const response = await fetch("/api/generate-program", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "We couldn't save your plan. Please try again.");
+      }
+      setCallEnded(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "We couldn't save your plan.");
+    } finally {
+      setSavingPlan(false);
+    }
+  }, []);
 
   useEffect(() => {
     const handleCallStart = () => {
@@ -38,18 +67,20 @@ const GenerateProgramPage = () => {
       });
     };
 
-    const handleCallEnd = () => {
+    const handleCallEnd = async () => {
       setCallActive(false);
       setConnecting(false);
       setIsSpeaking(false);
-      setCallEnded(true);
+      await savePlan(transcriptRef.current);
     };
 
     const handleMessage = (message: any) => {
       if (message.type === "transcript" && message.transcriptType === "final") {
+        const nextMessage = { content: message.transcript, role: message.role };
+        transcriptRef.current = [...transcriptRef.current, nextMessage];
         setMessages((previous) => [
           ...previous,
-          { content: message.transcript, role: message.role },
+          nextMessage,
         ]);
       }
     };
@@ -81,7 +112,7 @@ const GenerateProgramPage = () => {
         .off("message", handleMessage)
         .off("error", handleError);
     };
-  }, []);
+  }, [savePlan]);
 
   useEffect(() => {
     if (messageContainerRef.current) {
@@ -104,7 +135,9 @@ const GenerateProgramPage = () => {
     try {
       setConnecting(true);
       setMessages([]);
+      transcriptRef.current = [];
       setCallEnded(false);
+      setSaveError(null);
       const fullName = user?.firstName
         ? `${user.firstName} ${user.lastName || ""}`.trim()
         : "There";
@@ -128,7 +161,9 @@ const GenerateProgramPage = () => {
       ? "Listening to you"
       : connecting
         ? "Connecting"
-        : callEnded
+        : savingPlan
+          ? "Saving your plan"
+          : callEnded
           ? "Plan complete"
           : "Ready when you are";
 
@@ -238,8 +273,8 @@ const GenerateProgramPage = () => {
             </p>
           </div>
           <Button
-            onClick={toggleCall}
-            disabled={connecting || callEnded}
+            onClick={() => (saveError ? savePlan(transcriptRef.current) : toggleCall())}
+            disabled={connecting || savingPlan || callEnded}
             size="lg"
             className={`h-12 w-full rounded-full px-6 text-sm font-semibold sm:w-auto ${
               callActive ? "bg-destructive text-white hover:bg-destructive/90" : ""
@@ -249,8 +284,12 @@ const GenerateProgramPage = () => {
               <>
                 <CircleStop className="mr-2 size-4" /> End conversation
               </>
+            ) : savingPlan ? (
+              "Building and saving your plan…"
             ) : callEnded ? (
               <>Plan ready <ArrowUpRight className="ml-2 size-4" /></>
+            ) : saveError ? (
+              "Retry saving plan"
             ) : connecting ? (
               "Connecting…"
             ) : (
@@ -292,9 +331,19 @@ const GenerateProgramPage = () => {
                   </div>
                 </div>
               ))}
+              {savingPlan && (
+                <p className="border-t border-border pt-4 text-sm font-medium text-foreground">
+                  Turning your answers into a workout and food plan…
+                </p>
+              )}
               {callEnded && (
                 <p className="border-t border-border pt-4 text-sm font-medium text-emerald-800">
                   Your plan is ready. Opening your profile…
+                </p>
+              )}
+              {saveError && (
+                <p role="alert" className="border-t border-border pt-4 text-sm font-medium text-destructive">
+                  {saveError} Your answers are still here; retry the save when you&apos;re ready.
                 </p>
               )}
             </div>

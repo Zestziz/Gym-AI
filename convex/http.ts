@@ -128,8 +128,8 @@ http.route({
     try {
       const payload = await request.json();
 
-      const {
-        user_id,
+      const { user_id } = payload;
+      let {
         age,
         height,
         weight,
@@ -141,6 +141,28 @@ http.route({
         session_duration,
         dietary_restrictions,
       } = payload;
+
+      if (typeof payload.transcript === "string") {
+        const intakeModel = genAI.getGenerativeModel({
+          model: "gemini-2.0-flash-001",
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+          },
+        });
+        const intakeResult = await intakeModel.generateContent(`Extract the user's fitness details from this coach conversation. Return only JSON with these exact keys: age (number or null), height (string or null), weight (string or null), injuries (string), workout_days (number), fitness_goal (string), fitness_level (string), equipment_access (string), session_duration (string), dietary_restrictions (string). Use only details the user stated. Use null for unknown age, height, and weight; use "none mentioned" for unknown injuries and dietary restrictions; use 3 days, general fitness, beginner, bodyweight only, and 45 minutes as defaults for other missing fields.\n\nConversation:\n${payload.transcript.slice(0, 20000)}`);
+        const intake = JSON.parse(intakeResult.response.text());
+        age = intake.age;
+        height = intake.height;
+        weight = intake.weight;
+        injuries = intake.injuries;
+        workout_days = intake.workout_days;
+        fitness_goal = intake.fitness_goal;
+        fitness_level = intake.fitness_level;
+        equipment_access = intake.equipment_access;
+        session_duration = intake.session_duration;
+        dietary_restrictions = intake.dietary_restrictions;
+      }
 
       console.log("Payload is here:", payload);
 
