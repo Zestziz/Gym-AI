@@ -29,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <ConvexClerkProvider>
-      <html lang="en">
+      <html lang="en" suppressHydrationWarning>
         <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen`}>
           <Navbar />
           <main className="min-h-[calc(100vh-12rem)]">{children}</main>
