@@ -68,6 +68,15 @@ const GenerateProgramPage = () => {
       setConnecting(false);
       setCallActive(true);
       setCallEnded(false);
+
+      vapi.send({
+        type: "add-message",
+        message: {
+          role: "system",
+          content:
+            "You are a practical gym and fitness coach. Keep the conversation focused on helping the user build a realistic workout routine. Ask one question at a time and collect their fitness goal, training experience, whether they train at a gym or at home, available equipment, days per week and time per session, injuries or movement limitations, and any exercise preferences. Ask follow-up questions when an answer is unclear. Use the user's equipment and schedule when suggesting exercises. Do not switch to unrelated topics; briefly redirect unrelated requests back to their fitness plan. Be encouraging and do not diagnose injuries.",
+        },
+      });
     };
 
     const handleCallEnd = () => {
@@ -133,6 +142,8 @@ const GenerateProgramPage = () => {
           : "There";
 
         await vapi.start(process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID!, {
+          firstMessage:
+            "Hey! I’m your AI gym coach. What fitness goal are you working toward right now?",
           variableValues: {
             full_name: fullName,
             user_id: user?.id,
