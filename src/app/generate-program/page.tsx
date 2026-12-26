@@ -143,14 +143,14 @@ const GenerateProgramPage = () => {
 
       <div className="mt-8 max-w-2xl">
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-secondary">
-          Your plan starts with a conversation
+          Workout plan
         </p>
         <h1 className="mt-3 text-4xl font-semibold tracking-[-0.06em] sm:text-5xl">
-          Let&apos;s make a plan that fits.
+          Tell us how you train.
         </h1>
         <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-          Tell your coach what you&apos;re working toward, where you train, and how much time you have.
-          We&apos;ll shape a routine around that.
+          Share your goal, equipment, available days, and session length. The coach will use those
+          details to build your weekly routine.
         </p>
       </div>
 
@@ -176,11 +176,11 @@ const GenerateProgramPage = () => {
 
           <div className="mt-12">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/55">
-              Your training coach
+              Voice coach
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-[-0.05em]">Gymtrainer.ai</h2>
             <p className="mt-2 max-w-sm text-sm leading-6 text-white/65">
-              One question at a time. No perfect answers needed—just tell us what your week looks like.
+              Answer a few questions about your training. You can stop the conversation at any time.
             </p>
           </div>
         </article>
@@ -200,7 +200,7 @@ const GenerateProgramPage = () => {
             )}
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Training with
+                Signed in as
               </p>
               <p className="mt-1 font-semibold">{user?.firstName || "You"}</p>
             </div>
@@ -208,7 +208,7 @@ const GenerateProgramPage = () => {
 
           <div className="mt-8 border-t border-border pt-6">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              We&apos;ll talk about
+              Before we build your plan
             </p>
             <ul className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
               {["Your goal", "Gym or home setup", "Days and time", "Injuries or limits"].map((topic) => (

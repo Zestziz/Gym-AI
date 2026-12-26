@@ -22,7 +22,7 @@ const ProfileHeader = ({ user }: { user: UserResource | null | undefined }) => {
         )}
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-secondary">
-            Your training space
+            YOUR ACCOUNT
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.05em] sm:text-3xl">
             Hey, {user.firstName || "there"}.
