@@ -2,15 +2,21 @@
 
 import { Button } from "@/components/ui/button";
 import { useUser } from "@clerk/nextjs";
-import { ArrowLeft, ArrowUpRight, Check, CircleStop, Dumbbell, Mic, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, CircleStop, Dumbbell, KeyRound, Mic, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Vapi from "@vapi-ai/web";
 import { vapi } from "@/lib/vapi";
 
 type TranscriptMessage = {
   content: string;
   role: string;
+};
+
+type VapiCredentials = {
+  publicKey: string;
+  assistantId: string;
 };
 
 const GenerateProgramPage = () => {
@@ -21,10 +27,36 @@ const GenerateProgramPage = () => {
   const [callEnded, setCallEnded] = useState(false);
   const [savingPlan, setSavingPlan] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [credentialsReady, setCredentialsReady] = useState(false);
+  const [customCredentials, setCustomCredentials] = useState<VapiCredentials | null>(null);
+  const [draftPublicKey, setDraftPublicKey] = useState("");
+  const [draftAssistantId, setDraftAssistantId] = useState("");
+  const [credentialError, setCredentialError] = useState<string | null>(null);
   const { user } = useUser();
   const router = useRouter();
   const messageContainerRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<TranscriptMessage[]>([]);
+  const vapiClientRef = useRef(vapi);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const savedCredentials = localStorage.getItem("gymtrainer.vapi-credentials");
+      if (savedCredentials) {
+        try {
+          const credentials = JSON.parse(savedCredentials) as VapiCredentials;
+          if (credentials.publicKey && credentials.assistantId) {
+            setCustomCredentials(credentials);
+            setDraftPublicKey(credentials.publicKey);
+            setDraftAssistantId(credentials.assistantId);
+          }
+        } catch {
+          localStorage.removeItem("gymtrainer.vapi-credentials");
+        }
+      }
+      setCredentialsReady(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const savePlan = useCallback(async (transcriptMessages: TranscriptMessage[]) => {
     const transcript = transcriptMessages
@@ -53,11 +85,13 @@ const GenerateProgramPage = () => {
   }, []);
 
   useEffect(() => {
+    const sessionVapi = customCredentials ? new Vapi(customCredentials.publicKey) : vapi;
+    vapiClientRef.current = sessionVapi;
     const handleCallStart = () => {
       setConnecting(false);
       setCallActive(true);
       setCallEnded(false);
-      vapi.send({
+      sessionVapi.send({
         type: "add-message",
         message: {
           role: "system",
@@ -95,7 +129,7 @@ const GenerateProgramPage = () => {
       setIsSpeaking(false);
     };
 
-    vapi
+    sessionVapi
       .on("call-start", handleCallStart)
       .on("call-end", handleCallEnd)
       .on("speech-start", handleSpeechStart)
@@ -104,7 +138,7 @@ const GenerateProgramPage = () => {
       .on("error", handleError);
 
     return () => {
-      vapi
+      sessionVapi
         .off("call-start", handleCallStart)
         .off("call-end", handleCallEnd)
         .off("speech-start", handleSpeechStart)
@@ -112,7 +146,7 @@ const GenerateProgramPage = () => {
         .off("message", handleMessage)
         .off("error", handleError);
     };
-  }, [savePlan]);
+  }, [customCredentials, savePlan]);
 
   useEffect(() => {
     if (messageContainerRef.current) {
@@ -142,7 +176,9 @@ const GenerateProgramPage = () => {
         ? `${user.firstName} ${user.lastName || ""}`.trim()
         : "There";
 
-      await vapi.start(process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID!, {
+      const assistantId = customCredentials?.assistantId || process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
+      if (!assistantId) throw new Error("Add your Vapi assistant ID or configure the app's Vapi assistant.");
+      await vapiClientRef.current.start(assistantId, {
         firstMessage: "Hey! I’m your AI gym coach. What fitness goal are you working toward right now?",
         variableValues: {
           full_name: fullName,
@@ -153,6 +189,27 @@ const GenerateProgramPage = () => {
       console.error("Could not start the Gymtrainer voice session", error);
       setConnecting(false);
     }
+  };
+
+  const saveVapiCredentials = () => {
+    const publicKey = draftPublicKey.trim();
+    const assistantId = draftAssistantId.trim();
+    if (!publicKey || !assistantId) {
+      setCredentialError("Enter both your Vapi public key and assistant ID.");
+      return;
+    }
+    const credentials = { publicKey, assistantId };
+    localStorage.setItem("gymtrainer.vapi-credentials", JSON.stringify(credentials));
+    setCustomCredentials(credentials);
+    setCredentialError(null);
+  };
+
+  const clearVapiCredentials = () => {
+    localStorage.removeItem("gymtrainer.vapi-credentials");
+    setCustomCredentials(null);
+    setDraftPublicKey("");
+    setDraftAssistantId("");
+    setCredentialError(null);
   };
 
   const statusLabel = isSpeaking
@@ -188,6 +245,57 @@ const GenerateProgramPage = () => {
           details to build your weekly routine.
         </p>
       </div>
+
+      <details className="mt-6 max-w-2xl rounded-2xl border border-border bg-card px-5 py-4">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+          <KeyRound className="size-4 text-secondary" />
+          {customCredentials ? "Using your Vapi account" : "Use your own Vapi account"}
+        </summary>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          Add your Vapi public key and assistant ID. They stay in this browser and voice usage is billed to your Vapi account. Plan generation still uses Gymtrainer.ai&apos;s Gemini service.
+        </p>
+        <a
+          href="https://dashboard.vapi.ai/" target="_blank" rel="noreferrer"
+          className="mt-2 inline-block text-sm font-medium text-foreground underline underline-offset-4"
+        >
+          Open Vapi dashboard
+        </a>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1.5 text-xs font-semibold">
+            Vapi public key
+            <input
+              value={draftPublicKey}
+              onChange={(event) => setDraftPublicKey(event.target.value)}
+              disabled={callActive || savingPlan}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Your Vapi public key"
+              className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal outline-none focus:border-foreground"
+            />
+          </label>
+          <label className="grid gap-1.5 text-xs font-semibold">
+            Assistant ID
+            <input
+              value={draftAssistantId}
+              onChange={(event) => setDraftAssistantId(event.target.value)}
+              disabled={callActive || savingPlan}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Your Vapi assistant ID"
+              className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal outline-none focus:border-foreground"
+            />
+          </label>
+        </div>
+        {credentialError && <p role="alert" className="mt-3 text-sm text-destructive">{credentialError}</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={callActive || savingPlan} onClick={saveVapiCredentials}>Save on this device</Button>
+          {customCredentials && (
+            <Button type="button" size="sm" variant="outline" disabled={callActive || savingPlan} onClick={clearVapiCredentials}>
+              Use Gymtrainer.ai Vapi
+            </Button>
+          )}
+        </div>
+      </details>
 
       <div className="mt-10 grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
         <article className="flex min-h-[19rem] flex-col justify-between rounded-[1.75rem] bg-foreground p-6 text-background sm:p-8">
@@ -274,7 +382,7 @@ const GenerateProgramPage = () => {
           </div>
           <Button
             onClick={() => (saveError ? savePlan(transcriptRef.current) : toggleCall())}
-            disabled={connecting || savingPlan || callEnded}
+            disabled={!credentialsReady || connecting || savingPlan || callEnded}
             size="lg"
             className={`h-12 w-full rounded-full px-6 text-sm font-semibold sm:w-auto ${
               callActive ? "bg-destructive text-white hover:bg-destructive/90" : ""
@@ -290,6 +398,8 @@ const GenerateProgramPage = () => {
               <>Plan ready <ArrowUpRight className="ml-2 size-4" /></>
             ) : saveError ? (
               "Retry saving plan"
+            ) : !credentialsReady ? (
+              "Loading voice settings…"
             ) : connecting ? (
               "Connecting…"
             ) : (
