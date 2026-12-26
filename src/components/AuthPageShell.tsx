@@ -72,8 +72,21 @@ const AuthPageShell = ({ children, mode }: AuthPageShellProps) => {
             gymtrainer<span className="text-muted-foreground">.ai</span>
           </p>
         </div>
-        <div className="rounded-[1.75rem] border border-border bg-card p-3 shadow-[0_22px_70px_rgba(27,37,33,0.10)] sm:p-6">
-          {children}
+        <div className="overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-[0_22px_70px_rgba(27,37,33,0.10)]">
+          <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-7">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 place-items-center rounded-xl bg-primary">
+                <Dumbbell className="size-4 text-foreground" />
+              </span>
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+                Member access
+              </span>
+            </div>
+            <span className="rounded-full bg-background px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+              {isSignUp ? "Join us" : "Welcome back"}
+            </span>
+          </div>
+          <div className="px-3 py-4 sm:px-6 sm:py-6">{children}</div>
         </div>
         <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
           Your training details stay in your account.
